@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>FiscalFlow · Controle tributário</title>
   <meta name="description" content="Controle mensal de impostos e parcelamentos." />
+  <meta name="theme-color" content="#132d3b" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -38,6 +40,7 @@
   <div id="modal" class="modal hidden"><div class="modal-backdrop" data-close-modal></div><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-header"><div><p class="eyebrow" id="modal-kicker">NOVO REGISTRO</p><h2 id="modal-title">Adicionar</h2></div><button class="close-btn" data-close-modal>×</button></div><div id="modal-body"></div></section></div>
   <div id="toast" class="toast"></div>
   <script src="app.js"></script>
+  <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));</script>
 </body>
 </html>
 
