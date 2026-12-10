@@ -1,4 +1,4 @@
-const CACHE = 'fiscalflow-v1';
+const CACHE = 'fiscalflow-v2';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.json'];
 
 self.addEventListener('install', event => {
