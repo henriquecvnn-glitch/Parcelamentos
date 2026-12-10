@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FiscalFlow · Controle tributário</title>
+  <meta name="description" content="Controle mensal de impostos e parcelamentos." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">F</span><span>Fiscal<span class="brand-accent">Flow</span></span></div>
+      <p class="eyebrow">GESTÃO FISCAL</p>
+      <nav>
+        <button class="nav-item active" data-view="dashboard"><span>⌂</span> Visão geral</button>
+        <button class="nav-item" data-view="obligations"><span>▣</span> Obrigações</button>
+        <button class="nav-item" data-view="installments"><span>↻</span> Parcelamentos</button>
+        <button class="nav-item" data-view="companies"><span>♙</span> Empresas</button>
+        <button class="nav-item" data-view="reports"><span>▤</span> Relatórios</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button class="nav-item" data-view="settings"><span>⚙</span> Configurações</button>
+        <div class="storage-card"><div class="storage-dot"></div><div><b>Dados locais</b><small>Salvos neste navegador</small></div></div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar"><div><p class="muted" id="greeting">Olá, responsável fiscal</p><h1 id="page-title">Visão geral</h1></div><div class="top-actions"><span class="last-sync">● Dados atualizados agora</span><button class="icon-btn" title="Ajuda">?</button><button class="avatar">RF</button></div></header>
+      <div id="app" class="page"></div>
+    </main>
+  </div>
+
+  <div id="modal" class="modal hidden"><div class="modal-backdrop" data-close-modal></div><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-header"><div><p class="eyebrow" id="modal-kicker">NOVO REGISTRO</p><h2 id="modal-title">Adicionar</h2></div><button class="close-btn" data-close-modal>×</button></div><div id="modal-body"></div></section></div>
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
+
