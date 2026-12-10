@@ -17,10 +17,13 @@ Abra `index.html` em um navegador moderno. Não há servidor ou instalação obr
 - Backup e restauração em JSON.
 - Aplicativo web instalável (PWA) e suporte básico offline.
 - Deploy automatizado no GitHub Pages via GitHub Actions.
+- Importação local dos formatos `08.06`, `23.11` e `Pagamentos`, com deduplicação entre arquivos.
 
 ## Dados e próximos passos
 
 Os dados ficam somente no `localStorage` do navegador e não são enviados para servidor. Esta é uma base de validação com dados de exemplo; a próxima etapa recomendada é importar as planilhas reais, revisar o mapeamento de colunas e, depois, evoluir para autenticação, banco de dados, anexos e exportação PDF.
+
+Ao usar os arquivos reais, selecione as três planilhas em **Obrigações → Importar planilha**. O aplicativo lê os arquivos localmente, mostra uma prévia e só substitui os dados de exemplo após a confirmação.
 
 ## Publicação web
 
