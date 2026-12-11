@@ -10,6 +10,10 @@ Aplicativo local em Python para controle mensal de impostos e parcelamentos. A i
 4. Inicie com `python run.py`.
 5. Abra [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
+### Ícone e acesso rápido no Windows
+
+Para iniciar o sistema automaticamente, clique duas vezes em `abrir_fiscalflow.bat`. Com o aplicativo aberto no Chrome, use o menu do navegador e escolha **Instalar FiscalFlow** (ou **Salvar e compartilhar → Instalar página como aplicativo**). O FiscalFlow será adicionado ao Windows com seu ícone próprio.
+
 Se o comando `python` não for reconhecido no Windows, use o Python Launcher (`py run.py`) ou instale o Python marcando a opção **Add Python to PATH**.
 
 O banco será criado automaticamente em `data/parcelamentos.sqlite3`. Ele não é enviado ao GitHub e contém os dados reais somente no computador local.

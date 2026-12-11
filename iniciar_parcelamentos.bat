@@ -1,4 +1,8 @@
 @echo off
 cd /d "%~dp0"
-"C:\Users\HenriqueGomes\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" run.py
+if exist "%~dp0.venv\Scripts\python.exe" (
+  "%~dp0.venv\Scripts\python.exe" run.py
+) else (
+  py run.py
+)
 pause

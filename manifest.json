@@ -8,5 +8,7 @@
   "background_color": "#f6f9f9",
   "theme_color": "#132d3b",
   "lang": "pt-BR",
-  "icons": []
+  "icons": [
+    {"src": "assets/fiscalflow.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any maskable"}
+  ]
 }
