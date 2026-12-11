@@ -1,0 +1,12 @@
+{
+  "name": "FiscalFlow · Controle tributário",
+  "short_name": "FiscalFlow",
+  "description": "Controle mensal de impostos e parcelamentos.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f9f9",
+  "theme_color": "#132d3b",
+  "lang": "pt-BR",
+  "icons": []
+}
