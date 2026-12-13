@@ -16,9 +16,9 @@ def configure_database() -> None:
     # facilitate explicit migrations from older installations.
     old_path = os.environ.get("PARCELAMENTOS_DB")
     if old_path:
-        if ENVIRONMENT != "production":
-            raise RuntimeError("PARCELAMENTOS_DB só é permitido em production")
         path = Path(old_path).expanduser().resolve()
+        if ENVIRONMENT != "production" and path != DB_PATH:
+            raise RuntimeError("Em development, o SQLite deve permanecer no diretório isolado")
     else:
         path = DB_PATH
     # Keep SQLite outside the source tree, including when run from a Git checkout.

@@ -54,8 +54,7 @@ class CondominiumIntegrationTests(unittest.TestCase):
         self.assertFalse(response.json["initialized"])
 
 
-if __name__ == "__main__":
-    unittest.main()    def test_summary_distinguishes_review_from_confirmed_payable(self):
+    def test_summary_distinguishes_review_from_confirmed_payable(self):
         from condominios import _summarize
         items=[
             dict(unidade="A1",competencia="2026-06",valor=100,status="Revisar",responsavel="Construtora",alerta="Sem boleto",fora_controle=False),
