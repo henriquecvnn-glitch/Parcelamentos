@@ -166,3 +166,32 @@ async function backups() {
   }catch(e){message(e.message);}
 }
 
+
+async function decision(unidade,competencia) {
+  if(typeof openModal!=='function'){message('Janela de registro indisponível.');return;}
+  const row=(current?.items||[]).find(r=>r.unidade===unidade&&r.competencia===competencia);
+  if(!row){message('Competência não localizada. Atualize a tela.');return;}
+  openModal('DECISÃO CONDOMINIAL',`${unidade} — ${competencia}`,
+    `<form id="condo-decision-form"><p class="muted">Valor da planilha: ${brl(row.valor)} • Responsável: ${clean(row.responsavel)}</p>
+    <div class="field"><label>Situação</label><select id="condo-decision-status" required>
+    <option value="Revisar">Revisar / solicitar evidência</option>
+    <option value="Em aberto confirmado">Em aberto confirmado</option>
+    <option value="Pago confirmado">Pago confirmado</option>
+    <option value="Não devido">Não devido</option>
+    <option value="Boleto recebido">Boleto recebido</option></select></div>
+    <div class="field"><label>Evidência / justificativa</label><textarea id="condo-decision-note" required rows="4" placeholder="Referência do comprovante, data, conferência ou motivo da decisão"></textarea></div>
+    <p class="muted">O histórico será registrado e um backup local será criado antes da decisão. Uma marcação “PAGO” na planilha não comprova a quitação desta competência.</p>
+    <div class="form-actions"><button type="button" class="btn-secondary" data-close-modal>Cancelar</button><button class="btn-primary">Salvar decisão</button></div></form>`);
+  $('#condo-decision-form').onsubmit=async e=>{
+    e.preventDefault();
+    const status=$('#condo-decision-status').value, justificativa=$('#condo-decision-note').value.trim();
+    if(status==='Pago confirmado' && justificativa.length<8){message('Descreva a evidência do pagamento.');return;}
+    try{
+      await request(`/${selected}/decisao`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unidade,competencia,status,justificativa})});
+      $('#modal').classList.add('hidden');message('Decisão registrada com rastreabilidade e backup.');await refresh();
+    }catch(e){alert(e.message);}
+  };
+}
+  const oldRender=render;
+  render=function(){if(currentView==='condominios')return layout();return oldRender();};
+})();
