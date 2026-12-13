@@ -92,13 +92,28 @@ class CondominiumIntegrationTests(unittest.TestCase):
 
     def test_uploaded_spreadsheet_not_overwritten_silently(self):
         from io import BytesIO
+        from openpyxl import Workbook
         def upload(replace=False):
+            wb=Workbook()
+            wb.active.title="Taxa condominial"
+            wb.active.append(["Unidades","junho"])
+            wb.active.append([1,100])
+            output=BytesIO()
+            wb.save(output)
+            output.seek(0)
             return self.client.post("/api/condominios/livus-barena/arquivo",
-                data={"tipo":"controle","arquivo":(BytesIO(bytes([80,75,3,4])+b"synthetic"),"synthetic.xlsx"),"substituir":"sim" if replace else "nao"},
+                data={"tipo":"controle","arquivo":(output,"synthetic.xlsx"),"substituir":"sim" if replace else "nao"},
                 content_type="multipart/form-data")
         self.assertEqual(upload().status_code,200)
         self.assertEqual(upload().status_code,400)
         self.assertEqual(upload(replace=True).status_code,200)
+
+    def test_corrupted_spreadsheet_is_rejected(self):
+        from io import BytesIO
+        response=self.client.post("/api/condominios/livus-oriente/arquivo",
+            data={"tipo":"controle","arquivo":(BytesIO(bytes([80,75,3,4])+b"broken"),"broken.xlsx")},
+            content_type="multipart/form-data")
+        self.assertEqual(response.status_code,400)
 
 
 if __name__ == "__main__":

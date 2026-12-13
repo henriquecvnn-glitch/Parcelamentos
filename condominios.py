@@ -14,6 +14,7 @@ import io
 import json
 import sqlite3
 import zipfile
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -220,6 +221,25 @@ def upload(slug):
             blob = file.read(15 * 1024 * 1024 + 1)
             if len(blob) > 15 * 1024 * 1024 or not blob.startswith(b"PK\x03\x04"):
                 raise ValueError("Planilha inválida ou maior que 15 MB")
+            try:
+                from openpyxl import load_workbook
+                with io.BytesIO(blob) as stream:
+                    workbook = load_workbook(stream, read_only=True, data_only=True)
+                    sheet = next((sh for sh in workbook.worksheets if "taxa condominial" in sh.title.casefold()), workbook.worksheets[0])
+                    first_rows = list(sheet.iter_rows(min_row=1, max_row=35, values_only=True))
+                    normalized = [
+                        [unicodedata.normalize("NFKD", str(cell or "").lower()).encode("ascii", "ignore").decode("ascii").strip() for cell in row]
+                        for row in first_rows
+                    ]
+                    workbook.close()
+                if kind == "controle" and not any("unidades" in row for row in normalized):
+                    raise ValueError("Controle incompatível: coluna Unidades não encontrada")
+                if kind == "entregas" and not any(any("chave" in cell for cell in row) for row in normalized):
+                    raise ValueError("Planilha de entregas incompatível: coluna de entrega de chaves não encontrada")
+            except ValueError:
+                raise
+            except Exception as exc:
+                raise ValueError("Arquivo Excel não pôde ser lido. Confira o formato XLSX.") from exc
             target = base / (kind + ".xlsx")
             if target.exists():
                 if request.form.get("substituir") != "sim":
