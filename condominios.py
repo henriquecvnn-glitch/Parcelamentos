@@ -10,13 +10,101 @@ import importlib.util
 import os
 import re
 import sys
+import io
+import json
+import sqlite3
+import zipfile
+from datetime import datetime
 from pathlib import Path
 
-from flask import Blueprint, jsonify, request, send_file
+from flask import Blueprint, jsonify, request, send_file, abort
 
 from config import DATA_ROOT, ENVIRONMENT
 
 bp = Blueprint("condominios", __name__, url_prefix="/api/condominios")
+MAX_FILE_SIZE = 15 * 1024 * 1024
+MAX_BACKUP_SIZE = 300 * 1024 * 1024
+VALID_DECISIONS = {"Pago confirmado", "Não devido", "Em aberto confirmado", "Revisar", "Boleto recebido"}
+
+def _money(amount):
+    return round(float(amount or 0), 2)
+
+def _summarize(items, bills):
+    main = [r for r in items if not r["fora_controle"]]
+    settled = [r for r in main if r["status"] in ("Pago confirmado", "Não devido")]
+    paid = [r for r in main if r["status"] == "Pago confirmado"]
+    unresolved = [r for r in main if r not in settled]
+    payable = [r for r in unresolved if r["status"] == "Em aberto confirmado" and r["responsavel"] == "Construtora"]
+    to_reconcile = [r for r in unresolved if r not in payable]
+    ownership = [r for r in unresolved if r["responsavel"] == "Proprietário"]
+    attention = [r for r in unresolved if r["alerta"]]
+    return {
+        "competencias": len(main),
+        "quitados": len(paid),
+        "nao_devidos": len([r for r in settled if r["status"] == "Não devido"]),
+        "pendentes": len(unresolved),
+        "a_conciliar": len(to_reconcile),
+        "a_pagar_confirmado": len(payable),
+        "responsabilidade_proprietario": len(ownership),
+        "alertas": len(attention),
+        "excecoes": len(items) - len(main),
+        "valor_quitado": _money(sum(_money(r["valor"]) for r in paid)),
+        "valor_pendente": _money(sum(_money(r["valor"]) for r in unresolved)),
+        "valor_a_conciliar": _money(sum(_money(r["valor"]) for r in to_reconcile)),
+        "valor_a_pagar_confirmado": _money(sum(_money(r["valor"]) for r in payable)),
+        "valor_proprietario_sem_confirmacao": _money(sum(_money(r["valor"]) for r in ownership)),
+        "boletos": len(bills),
+        "aviso": "Valores de controle, não débitos bancários confirmados. Competências podem conter valores de responsabilidade do proprietário."
+    }
+
+def _snapshot(slug):
+    """Consistent SQLite backup plus original spreadsheets/PDFs, entirely outside Git."""
+    base, received, result = paths_for(slug)
+    target_dir = base / "Backups"
+    target_dir.mkdir(exist_ok=True)
+    name = "FiscalFlow_" + slug + "_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f") + ".zip"
+    destination = target_dir / name
+    manifest = {"sistema":"FiscalFlow","empreendimento":slug,"ambiente":ENVIRONMENT,"criado_em":datetime.now().isoformat(),"arquivos":[]}
+    sources = []
+    for path in (base / "controle.xlsx", base / "entregas.xlsx"):
+        if path.is_file():
+            sources.append((path, path.name))
+    for folder in (received, result):
+        if folder.is_dir():
+            for path in folder.rglob("*"):
+                if path.is_file() and "Backups" not in path.parts and path.suffix.lower() not in {".sqlite", ".sqlite3", ".db", ".wal", ".shm"}:
+                    sources.append((path, str(path.relative_to(base))))
+    # SQLite online-backup API avoids torn database files while app is running.
+    db = result / "Historico.sqlite"
+    total_bytes = sum(p.stat().st_size for p,_ in sources) + (db.stat().st_size if db.exists() else 0)
+    if total_bytes > MAX_BACKUP_SIZE:
+        raise ValueError("Dados acima de 300 MB: faça backup externo da pasta do empreendimento")
+    try:
+        with zipfile.ZipFile(destination,"w",zipfile.ZIP_DEFLATED) as archive:
+            for file, relative in sources:
+                data = file.read_bytes()
+                archive.writestr(relative,data)
+                manifest["arquivos"].append({"nome":relative,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)})
+            if db.exists():
+                buffer = io.BytesIO()
+                import tempfile
+                with tempfile.TemporaryDirectory() as temp:
+                    tmp = Path(temp) / "Historico.sqlite"
+                    with sqlite3.connect(db) as source, sqlite3.connect(tmp) as dest:
+                        source.backup(dest)
+                    content = tmp.read_bytes()
+                archive.writestr("Resultados/Historico.sqlite",content)
+                manifest["arquivos"].append({"nome":"Resultados/Historico.sqlite","sha256":hashlib.sha256(content).hexdigest(),"bytes":len(content)})
+            archive.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False,indent=2))
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
+    # Local-only limited retention; do not delete the last backup of a different project.
+    backups = sorted(target_dir.glob("FiscalFlow_*.zip"),key=lambda p:p.stat().st_mtime,reverse=True)
+    for old in backups[12:]:
+        old.unlink(missing_ok=True)
+    return destination
+
 PROFILES = {
     "livus-oriente": "Livus Oriente",
     "livus-barena": "Livus Barena",
@@ -104,20 +192,13 @@ def dashboard(slug):
         rows, bills = load_rows(slug, year)
         items = json_rows(rows)
         controlled = [r for r in items if not r["fora_controle"]]
-        paid = [r for r in controlled if r["status"] == "Pago confirmado"]
-        pending = [r for r in controlled if r["status"] not in ("Pago confirmado", "Não devido")]
+        summary = _summarize(items, bills)
         return jsonify({
             "empresa": PROFILES[slug], "ano": year, "items": items,
-            "totals": {
-                "competencias": len(controlled),
-                "quitados": len(paid),
-                "pendentes": len(pending),
-                "excecoes": len(items) - len(controlled),
-                "valor_quitado": round(sum(float(r["valor"] or 0) for r in paid), 2),
-                "valor_pendente": round(sum(float(r["valor"] or 0) for r in pending), 2),
-                "boletos": len(bills),
-            },
-            "configurado": (base_for(slug) / "controle.xlsx").is_file()
+            "totals": summary,
+            "configurado": (base_for(slug) / "controle.xlsx").is_file(),
+            "entregas_configuradas": (base_for(slug) / "entregas.xlsx").is_file(),
+            "environment": ENVIRONMENT
         })
     except ValueError as error:
         return failure(error)
@@ -141,7 +222,14 @@ def upload(slug):
                 raise ValueError("Planilha inválida ou maior que 15 MB")
             target = base / (kind + ".xlsx")
             if target.exists():
-                raise ValueError("Já existe planilha configurada. Faça backup antes de substituí-la.")
+                if request.form.get("substituir") != "sim":
+                    raise ValueError("Já existe planilha. Use 'Substituir com backup' para atualizar.")
+                _snapshot(slug)
+                temporary = base / (kind + ".novo.xlsx")
+                with temporary.open("wb") as output:
+                    output.write(blob)
+                temporary.replace(target)
+                return jsonify({"ok":True,"duplicado":False,"mensagem":"Planilha atualizada com backup anterior preservado."})
         else:
             blob = file.read(15 * 1024 * 1024 + 1)
             if len(blob) > 15 * 1024 * 1024 or not blob.startswith(b"%PDF-"):
@@ -175,6 +263,7 @@ def import_bills(slug):
         if slug != "livus-oriente":
             raise ValueError("Importação de PDFs do Livus Barena depende da adaptação do leitor; não habilitada")
         engine = engine_module()
+        _snapshot(slug)
         path, count = engine.importar(str(received), str(control), str(result), year)
         return jsonify({"ok": True, "novos": count, "relatorio": Path(path).name})
     except (ValueError, RuntimeError) as error:
@@ -193,11 +282,17 @@ def decision(slug):
         note = str(body.get("justificativa") or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9]{1,16}", unit) or not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", period):
             raise ValueError("Unidade ou competência inválida")
-        if status not in ("Pago confirmado", "Não devido", "Em aberto confirmado", "Revisar", "Boleto recebido"):
+        if status not in VALID_DECISIONS:
             raise ValueError("Situação inválida")
         if not note:
             raise ValueError("Informe a justificativa ou evidência")
+        registered, _ = load_rows(slug, int(period[:4]))
+        if not any(r[0] == unit and r[1] == period for r in registered):
+            raise ValueError("Competência não encontrada no controle. Atualize a planilha antes de registrar.")
+        if status == "Pago confirmado" and len(note.strip()) < 8:
+            raise ValueError("Para confirmar pagamento, informe comprovante, referência ou evidência detalhada.")
         engine = engine_module()
+        _snapshot(slug)
         _, _, result = paths_for(slug)
         engine.decidir(str(result), unit, period, status, note)
         return jsonify({"ok": True})
@@ -229,8 +324,30 @@ def report(slug):
 def backup(slug):
     try:
         _, received, result = paths_for(slug)
-        engine = engine_module()
-        file = engine.criar_backup(str(result), str(received))
-        return jsonify({"ok": True, "mensagem": "Backup criado localmente", "arquivo": Path(file).name})
+        file = _snapshot(slug)
+        return jsonify({"ok": True, "mensagem": "Backup completo criado localmente", "arquivo": file.name, "local": True})
     except Exception as error:
         return failure(error, 422)
+
+@bp.get("/<slug>/backups/<filename>")
+def download_backup(slug, filename):
+    try:
+        if not re.fullmatch(r"FiscalFlow_[a-z-]+_\\d{8}_\\d{6}_\\d{6}\\.zip", filename):
+            abort(404)
+        directory = base_for(slug) / "Backups"
+        path = directory / filename
+        if not path.is_file():
+            abort(404)
+        return send_file(path, as_attachment=True, download_name=filename)
+    except ValueError as error:
+        return failure(error)
+
+
+@bp.get("/<slug>/backups")
+def list_backups(slug):
+    try:
+        folder = base_for(slug) / "Backups"
+        entries = sorted(folder.glob("FiscalFlow_*.zip"), reverse=True)[:12] if folder.exists() else []
+        return jsonify({"arquivos":[{"arquivo":p.name,"bytes":p.stat().st_size} for p in entries]})
+    except ValueError as error:
+        return failure(error)

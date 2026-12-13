@@ -1,28 +1,50 @@
-# FiscalFlow + Gestão Condominial — integração inicial
+# FiscalFlow — versão integrada de desenvolvimento (Condomínios)
 
-## Origem dos códigos
-- FiscalFlow: `henriquecvnn-glitch/Parcelamentos`.
-- Motor condominial: `henriquecvnn-glitch/gestao-condominial`. **A versão disponibilizada neste repositório é o estado auditado 3.5 beta; não foi localizada implementação separada comprovada da 3.4.**
-- Código do motor instalado em `%LOCALAPPDATA%\FiscalFlow\components\gestao-condominial`, fora do Git. O aplicativo utiliza esse motor por importação supervisionada, sem duplicar códigos na aplicação principal.
+## O que foi melhorado nesta versão
 
-## Instalação Windows
-1. Atualize a branch de integração após revisão.
-2. Execute `instalar_fiscalflow_dev.bat`; instala Flask, openpyxl, PyMuPDF e clona a versão pública do motor condominial.
-3. Abra `http://127.0.0.1:5000` e clique **Condomínios**.
-4. Selecione Livus Oriente ou Livus Barena, importe planilha `Taxa condominial`, entrega de chaves (quando disponível) e os PDFs manualmente.
-5. Para Oriente, clique **Conciliar PDFs recebidos**, confira exceções e registre decisões com justificativa.
-6. Gere um backup e exporte o relatório Excel.
+- Painel condominial com indicadores separados para **a conciliar**, **a pagar confirmado**, **quitados**, **alertas** e **fora do controle**.
+- Despesas condominiais não são classificadas como tributos.
+- Valores sem boletos/documentos conferidos não são tratados como dívidas comprovadas da construtora.
+- Responsabilidade da construtora/proprietário conforme regra existente no motor original e planilha de entrega das chaves; campos continuam sujeitos à qualidade da fonte.
+- Filtro por responsabilidade, status, unidade e competência; interface de registro de decisão com evidência.
+- Importação de planilhas com confirmação explícita e backup prévio para substituição.
+- Backup ZIP local com controle.xlsx, entregas.xlsx, PDFs recebidos, relatórios e cópia consistente do Histórico.sqlite.
+- Download dos backups gerados e lista de cópias locais; retenção de até 12 backups por empreendimento.
+- Confirmação de salvamento assíncrono no FiscalFlow fiscal, sem mostrar valores fictícios como se fossem registros carregados.
+- Testes automatizados usam apenas bytes e registros sintéticos.
 
-## O que está integrado
-- Menu único, painel de competências por empresa, status/responsável, alertas e valores.
-- Cadastro de controle e anexos locais, PDFs validados por assinatura e deduplicados por SHA-256.
-- Reuso do legado para conciliação Oriente, decisões auditadas, backup e exportação.
-- Bancos condominiais independentes por empresa e ambiente. Não há mistura com obrigações tributárias nem migração automática de banco.
+## Instalação no Windows
 
-## Limitações verificadas e segurança
-- **Barena:** o motor legado ainda exige o texto 'livus oriente' dentro de PDF. A conciliação de PDFs Barena foi bloqueada até adaptar/testar o leitor. Painel baseado em planilha é permitido.
-- **Outlook e WhatsApp:** não habilitados dentro do FiscalFlow nesta etapa. O motor antigo mantém os recursos originais. A automação Outlook requer Windows/pywin32 e testes em Outlook Desktop; WhatsApp requer Playwright/Chromium e sessão autorizada.
-- **Backups:** o backup do motor antigo inclui Histórico.sqlite e PDFs de Resultados/Boletos, mas pode não incluir a planilha de controle nem todas as pastas de PDFs. Guarde cópias adicionais das planilhas e diretórios completos.
-- Não há sincronização de dados corporativos via GitHub nem importação das planilhas reais disponíveis em conversas anteriores. Dados reais devem ser migrados localmente, após backup e autorização.
-- Servidor local usa loopback. O aplicativo não possui autenticação nem proteção contra CSRF; não exponha a porta ou utilize dados reais em máquina compartilhada.
-- **Aguardar validação em Windows** antes de alterar a main ou a rotina de produção.
+1. Faça cópia de segurança das pastas existentes e de todos os bancos originais antes de testar.
+2. Entre na pasta do projeto e execute `git pull --ff-only origin feature/condominios-integracao`.
+3. Encerre o servidor antigo que esteja escutando `127.0.0.1:5000`.
+4. Execute `instalar_fiscalflow_dev.bat` e abra `http://127.0.0.1:5000`.
+5. Selecione Condomínios > empreendimento, carregue primeiro a planilha de controle e depois a planilha de entrega das chaves (se houver).
+6. Depois de importar PDFs, concilie e revise alertas. Registre decisões somente com justificativas identificáveis.
+7. Clique em **Criar backup completo**; um ZIP será gerado na pasta do empreendimento e poderá ser baixado.
+
+## Caminhos (desenvolvimento)
+
+`%LOCALAPPDATA%\FiscalFlow\development\condominios\livus-oriente\`
+
+`%LOCALAPPDATA%\FiscalFlow\development\condominios\livus-barena\`
+
+`%LOCALAPPDATA%\FiscalFlow\development\parcelamentos.sqlite3`
+
+Esses caminhos são separados de produção e ficam fora do repositório. A atualização do GitHub não migra os dados antigos.
+
+## Limitações que continuam exigindo validação
+
+- O leitor legado de PDFs do **Livus Barena** ainda não suporta comprovadamente o formato do empreendimento; importação/conciliacão de PDFs Barena segue bloqueada. O painel por planilha funciona.
+- O motor original de Livus Oriente possui validações específicas do layout dos boletos CondoConta e das colunas da planilha; utilizar documentos reais requer conferência com amostra autorizada.
+- Outlook/WhatsApp permanecem no aplicativo original, sem automação embutida no menu integrado. A versão 3.4 citada em conversas anteriores não foi localizada como pacote independente no repositório.
+- O aplicativo é **local**, não possui autenticação de usuários nem proteção completa de produção, e não deve ter a porta exposta à rede ou internet.
+- Backups ZIP locais não substituem cópia externa segura nem teste de restauração. Não foi implementada restauração automática de arquivos corporativos.
+- Não foi feita migração de nenhum banco, planilha ou boleto real das conversas para GitHub.
+- O fluxo GitHub Actions executa testes unitários e sintaxe em Linux; **a operação real Windows, Outlook e PDF ainda precisa de teste de aceite**.
+
+## Referências funcionais preservadas
+
+Conciliação por unidade/competência, identificação de duplicidades pelo SHA-256, comparação com valor do controle, entrega das chaves (proprietário a partir do mês seguinte), decisões auditadas, exportação Excel, histórico e recebimentos. A categorização “PAGO” na origem exige confirmação por competência.
+
+**Não mesclar esta branch na main antes de completar os testes operacionais com dados de teste e validar a política corporativa de backup e confidencialidade.**

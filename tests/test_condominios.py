@@ -55,4 +55,52 @@ class CondominiumIntegrationTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    unittest.main()    def test_summary_distinguishes_review_from_confirmed_payable(self):
+        from condominios import _summarize
+        items=[
+            dict(unidade="A1",competencia="2026-06",valor=100,status="Revisar",responsavel="Construtora",alerta="Sem boleto",fora_controle=False),
+            dict(unidade="A2",competencia="2026-06",valor=200,status="Em aberto confirmado",responsavel="Construtora",alerta="",fora_controle=False),
+            dict(unidade="A3",competencia="2026-06",valor=300,status="Em aberto confirmado",responsavel="Proprietário",alerta="",fora_controle=False),
+            dict(unidade="A4",competencia="2026-06",valor=400,status="Pago confirmado",responsavel="Construtora",alerta="Quitado",fora_controle=False),
+            dict(unidade="A5",competencia="2026-06",valor=999,status="Revisar",responsavel="Construtora",alerta="Competência fora da planilha de controle",fora_controle=True),
+        ]
+        totals=_summarize(items,[])
+        self.assertEqual(totals["valor_a_pagar_confirmado"],200)
+        self.assertEqual(totals["valor_a_conciliar"],400)
+        self.assertEqual(totals["valor_quitado"],400)
+        self.assertEqual(totals["excecoes"],1)
+        self.assertEqual(totals["valor_pendente"],600)
+
+    def test_backup_download_and_manifest_are_local(self):
+        from io import BytesIO
+        import zipfile
+        self.client.post("/api/condominios/livus-barena/arquivo",
+            data={"tipo":"boleto","arquivo":(BytesIO(b"%PDF-1.4"+bytes([10])+b"backup test only"),"synthetic.pdf")},
+            content_type="multipart/form-data")
+        created=self.client.post("/api/condominios/livus-barena/backup")
+        self.assertEqual(created.status_code,200)
+        name=created.json["arquivo"]
+        downloaded=self.client.get("/api/condominios/livus-barena/backups/"+name)
+        self.assertEqual(downloaded.status_code,200)
+        with zipfile.ZipFile(BytesIO(downloaded.data)) as zip_file:
+            self.assertIn("manifest.json",zip_file.namelist())
+            self.assertTrue(any(x.startswith("Recebidos/Manual/") for x in zip_file.namelist()))
+
+    def test_invalid_decision_does_not_create_records(self):
+        result=self.client.post("/api/condominios/livus-oriente/decisao",
+            json={"unidade":"A999","competencia":"2026-11","status":"Pago confirmado","justificativa":"comprovante comprovado"})
+        self.assertEqual(result.status_code,400)
+
+    def test_uploaded_spreadsheet_not_overwritten_silently(self):
+        from io import BytesIO
+        def upload(replace=False):
+            return self.client.post("/api/condominios/livus-barena/arquivo",
+                data={"tipo":"controle","arquivo":(BytesIO(bytes([80,75,3,4])+b"synthetic"),"synthetic.xlsx"),"substituir":"sim" if replace else "nao"},
+                content_type="multipart/form-data")
+        self.assertEqual(upload().status_code,200)
+        self.assertEqual(upload().status_code,400)
+        self.assertEqual(upload(replace=True).status_code,200)
+
+
+if __name__ == "__main__":
     unittest.main()
