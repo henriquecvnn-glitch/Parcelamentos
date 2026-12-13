@@ -332,7 +332,7 @@ def backup(slug):
 @bp.get("/<slug>/backups/<filename>")
 def download_backup(slug, filename):
     try:
-        if not re.fullmatch(r"FiscalFlow_[a-z-]+_\\d{8}_\\d{6}_\\d{6}\\.zip", filename):
+        if not re.fullmatch(r"FiscalFlow_[a-z-]+_\d{8}_\d{6}_\d{6}\.zip", filename):
             abort(404)
         directory = base_for(slug) / "Backups"
         path = directory / filename
