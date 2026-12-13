@@ -17,7 +17,7 @@
 
 1. Faça cópia de segurança das pastas existentes e de todos os bancos originais antes de testar.
 2. Entre na pasta do projeto e execute `git pull --ff-only origin feature/condominios-integracao`.
-3. Encerre o servidor antigo que esteja escutando `127.0.0.1:5000`.
+3. Encerre o servidor antigo que esteja escutando `127.0.0.1:5055`.
 4. Execute `instalar_fiscalflow_dev.bat` e abra `http://127.0.0.1:5000`.
 5. Selecione Condomínios > empreendimento, carregue primeiro a planilha de controle e depois a planilha de entrega das chaves (se houver).
 6. Depois de importar PDFs, concilie e revise alertas. Registre decisões somente com justificativas identificáveis.
@@ -48,3 +48,6 @@ Esses caminhos são separados de produção e ficam fora do repositório. A atua
 Conciliação por unidade/competência, identificação de duplicidades pelo SHA-256, comparação com valor do controle, entrega das chaves (proprietário a partir do mês seguinte), decisões auditadas, exportação Excel, histórico e recebimentos. A categorização “PAGO” na origem exige confirmação por competência.
 
 **Não mesclar esta branch na main antes de completar os testes operacionais com dados de teste e validar a política corporativa de backup e confidencialidade.**
+
+## Acesso simplificado
+O instalador e o atalho de desenvolvimento abrem `http://127.0.0.1:5055/`. A porta 5000 fica reservada para uma execução de produção separada, evitando confusão com um servidor antigo. As informações locais já existentes no banco de desenvolvimento são preservadas.
