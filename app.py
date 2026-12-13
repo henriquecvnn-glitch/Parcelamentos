@@ -15,6 +15,8 @@ from config import BASE_DIR, ENVIRONMENT
 
 DB_PATH = Path(os.environ["PARCELAMENTOS_DB"])
 app = Flask(__name__, static_folder=str(BASE_DIR), static_url_path="")
+from condominios import bp as condominium_blueprint
+app.register_blueprint(condominium_blueprint)
 
 
 def get_db() -> sqlite3.Connection:
