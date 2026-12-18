@@ -11,8 +11,9 @@ from typing import Any
 from flask import Flask, jsonify, request, send_from_directory
 
 
-BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = Path(os.environ.get("PARCELAMENTOS_DB", BASE_DIR / "data" / "parcelamentos.sqlite3"))
+from config import BASE_DIR, ENVIRONMENT
+
+DB_PATH = Path(os.environ["PARCELAMENTOS_DB"])
 app = Flask(__name__, static_folder=str(BASE_DIR), static_url_path="")
 
 
@@ -167,15 +168,15 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return jsonify({"ok": True, "database": str(DB_PATH), "backend": "python"})
+    return jsonify({"ok": True, "environment": ENVIRONMENT, "backend": "python"})
 
 
 @app.get("/api/state")
 def api_state():
     state = load_state()
     if state is None:
-        return jsonify({"initialized": False, "state": None})
-    return jsonify({"initialized": True, "state": state})
+        return jsonify({"initialized": False, "environment": ENVIRONMENT, "state": None})
+    return jsonify({"initialized": True, "environment": ENVIRONMENT, "state": state})
 
 
 @app.put("/api/state")
@@ -184,6 +185,8 @@ def api_save_state():
     state = body.get("state", body)
     if not isinstance(state, dict):
         return jsonify({"error": "Formato de estado inválido"}), 400
+    if ENVIRONMENT == "development" and request.headers.get("X-FiscalFlow-Environment") == "production":
+        return jsonify({"error": "Ambiente de destino divergente"}), 409
     return jsonify({"ok": True, "state": save_state(state)})
 
 
@@ -206,6 +209,8 @@ def api_import():
 
 @app.post("/api/reset")
 def api_reset():
+    if ENVIRONMENT == "production":
+        return jsonify({"error": "Reset desabilitado em produção"}), 403
     with get_db() as db:
         db.execute("DELETE FROM app_state")
     return jsonify({"ok": True})
@@ -213,4 +218,4 @@ def api_reset():
 
 if __name__ == "__main__":
     init_db()
-    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=True)
+    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=False, use_reloader=False)
